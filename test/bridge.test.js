@@ -490,3 +490,22 @@ test('completion notices can be turned off', async () => {
   assert.equal(h.sends.length, 0)
   h.bridge.dispose()
 })
+
+test('a completion card translates card fences instead of pasting JSON', async () => {
+  const h = harness({ behavior: { completionMinSeconds: 0 } })
+  const reply = [
+    '做完了。',
+    '',
+    '```dsh-ui',
+    JSON.stringify({ items: [{ type: 'keyvalue', pairs: [{ key: '版本', value: '0.4.0' }] }] }),
+    '```',
+  ].join('\n')
+  h.commit('sess-1', start(1, 1_000))
+  h.commit('sess-1', say(1, reply))
+  h.commit('sess-1', end(1, 60_000))
+  await until(() => h.sends.length === 1)
+  const body = h.sends[0].text
+  assert.match(body, /· 版本：0\.4\.0/)
+  assert.doesNotMatch(body, /"type"|dsh-ui/)
+  h.bridge.dispose()
+})
