@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createTransport, dwsTime, parseDwsTime } from '../lib/transport.js'
+import { capBody, createTransport, dwsTime, parseDwsTime } from '../lib/transport.js'
 import { resolveConfig } from '../lib/config.js'
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} }
@@ -88,4 +88,17 @@ test('dws times survive the round trip through Shanghai wall clock', () => {
   assert.equal(formatted, '2026-11-27 12:30:05')
   assert.equal(parseDwsTime(formatted), '2026-11-27T04:30:05.000Z')
   assert.equal(parseDwsTime('2026-11-27T12:30:05+08:00'), '2026-11-27T04:30:05.000Z')
+})
+test('a body over the ceiling is cut at a line break', () => {
+  const body = Array.from({ length: 60 }, (_, i) => `第 ${i + 1} 行的内容稍微长一点点`).join('\n')
+  const capped = capBody(body, 400)
+  assert.ok(capped.length <= 400 + 20)
+  assert.match(capped, /…（超长已截断）$/)
+  // 切在换行处，不留半行
+  const keptLines = capped.replace(/\n…（超长已截断）$/u, '').split('\n')
+  assert.ok(keptLines.every(line => /^第 \d+ 行的内容稍微长一点点$/u.test(line)))
+})
+
+test('a body within the ceiling is untouched', () => {
+  assert.equal(capBody('短消息', 100), '短消息')
 })

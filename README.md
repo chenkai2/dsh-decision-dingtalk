@@ -11,7 +11,7 @@
 | 工具审批 | `approval/request` | 「🔔 需要你批准 · 会话名」+ 工具名 + 原因，回 `#a7k2 批准` / `#a7k2 拒绝` |
 | 计划待审 | `user-questions/request`（`plan-review` 意图） | 「❓ 需要你决定」+ 选项，回 `#q2x9 1` 或 `#q2x9 批准` |
 | 提问 | `user-questions/request` | 同上；没有选项时直接回文字就是答案 |
-| 跑完了 / 跑失败了 | `turn/end`（completed / error / max-tokens） | 「✅ 跑完了」+ 耗时 + 结尾摘要（默认 900 字），**不需要回复**；失败的带错误原文 |
+| 跑完了 / 跑失败了 | `turn/end`（completed / error / max-tokens） | 「✅ 跑完了」+ 耗时 + 结尾摘要（默认 5000 字），**不需要回复**；失败的带错误原文 |
 | 文本里的「待确认」 | 回合结束时最后一条回复（如「要不要我现在发版？」「待确认 等你拍板」） | 「💬 等你回一句」+ **该回合收盘那一段原文**（约 1200 字）+ 工作目录 + 会话名；你的答复会**作为一条新消息发进那个会话** |
 
 它**不替你做决定**：只是把已经在等你的那张卡复制一份到钉钉，两侧同时可答。
@@ -59,6 +59,10 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 ### 为什么默认落在群里而不是私聊
 
 `dws chat message list --user <自己>` 读到的是「和自己的私聊」，读不到机器人单聊会话——所以私聊目标只能单向通知，回复收不回来。群聊两个方向都通，因此推荐建一个只有你 + 机器人的小群（`dws chat +chat-create --name "DSH 决策通道" --bots <robotCode> --yes`）当决策通道。
+
+## 单条消息的长度上限
+
+钉钉会**拒收**超长正文而不是自动截断，所以出站前统一过一道闸：`push.maxBodyChars`（默认 5500）以内原样发，超出就按行切到最后一行完整的内容，并在末尾加「…（超长已截断）」。完成卡的 `behavior.completionTailChars`（默认 5000）是正文截取长度，两者别设反。
 
 ## 卡片内容怎么变成文字
 
