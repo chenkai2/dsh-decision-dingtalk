@@ -94,3 +94,24 @@ test('too many nodes are capped with a count', () => {
   const out = toDingTalk('```dsh-ui\n' + JSON.stringify({ items }) + '\n```')
   assert.match(out, /另有 8 块未显示/)
 })
+
+test('a card whose fence was cut off still renders its table and code', () => {
+  // 截图里的真实形态：尾部截断把 ```dsh-ui 切掉，只剩 "nt": 开头的裸 JSON
+  const mangled = '示意。\n\nnt":"连炸四张卡 {"columns":[…],"rows":[[…]]},{"type":"table","columns":["改法","现在的行为"],"rows":[["容错解析","只修键名落进数组的形态"],["内容打捞","按模式捞 columns/rows"]]},{"type":"code","code":"npm test \\n73 个用例"}]\n\n状态分两段。'
+  const out = toDingTalk(mangled)
+  assert.match(out, /^示意。$/mu)
+  assert.match(out, /^\| 改法 \| 现在的行为 \|$/mu)
+  assert.match(out, /^\| 容错解析 \| 只修键名落进数组的形态 \|$/mu)
+  assert.match(out, /```\nnpm test\n73 个用例\n```/)
+  assert.match(out, /状态分两段。/)
+  // 裸 JSON 一格都不许漏出来
+  assert.doesNotMatch(out, /"type"\s*:|"columns"\s*:|\[\[/)
+  // 表头不许被当成一行数据重复
+  assert.equal(out.split('| 改法 | 现在的行为 |').length - 1, 1)
+})
+
+test('an unterminated card fence never dumps its JSON as prose', () => {
+  const out = toDingTalk('前一句\n\n```dsh-ui\n{"items":[{"type":"keyvalue","pairs":[{"key":"a","value":"1"}]}]}')
+  assert.match(out, /· a：1/)
+  assert.doesNotMatch(out, /"type"|"pairs"/)
+})
