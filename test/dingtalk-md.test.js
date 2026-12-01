@@ -14,12 +14,37 @@ test('a keyvalue card becomes dot lines', () => {
   assert.doesNotMatch(out, /dsh-ui|"type"/)
 })
 
-test('a table card becomes a header plus rows', () => {
+test('a table card becomes a Markdown table, which DingTalk renders', () => {
   const spec = { items: [{ type: 'table', columns: ['项', '结果'], rows: [['进程', '20:02 启动'], ['结果', '被忽略']] }] }
   const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
-  assert.match(out, /（表：项 \| 结果）/)
-  assert.match(out, /· 进程 ｜ 20:02 启动/)
-  assert.match(out, /· 结果 ｜ 被忽略/)
+  assert.match(out, /^\| 项 \| 结果 \|$/mu)
+  assert.match(out, /^\| --- \| --- \|$/mu)
+  assert.match(out, /^\| 进程 \| 20:02 启动 \|$/mu)
+  assert.match(out, /^\| 结果 \| 被忽略 \|$/mu)
+})
+
+test('a card whose key landed inside an array still renders as a table', () => {
+  // 真实出现的坏形态：{"columns":[…],["rows":[…]],"type":"table"}
+  const broken = '{"items":[{"columns":["MR","结论"],["rows":[["!140","可以合并"],["!142","可以合并"]],"type":"table"}]}'
+  const out = toDingTalk('```dsh-ui\n' + broken + '\n```')
+  assert.match(out, /^\| MR \| 结论 \|$/mu)
+  assert.match(out, /^\| !140 \| 可以合并 \|$/mu)
+  assert.match(out, /^\| !142 \| 可以合并 \|$/mu)
+  assert.doesNotMatch(out, /已省略|显示不了/)
+})
+
+test('an unrepairable card is salved as a table or bullets, never dropped', () => {
+  const broken = '{"items":[{"columns":["A","B"],["rows":[["1","2"]]}]'  // 少了闭合，修复也救不回来
+  const out = toDingTalk('```dsh-ui\n' + broken + '\n```')
+  assert.match(out, /按能读到的内容还原/)
+  assert.match(out, /\| A \| B \|/)
+  assert.doesNotMatch(out, /钉钉里显示不了/)
+})
+
+test('a cell containing a pipe does not break the table', () => {
+  const spec = { items: [{ type: 'table', columns: ['x'], rows: [['a|b']] }] }
+  const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
+  assert.match(out, /^\| a\\\|b \|$/mu)
 })
 
 test('a callout keeps its title and body', () => {
@@ -41,11 +66,12 @@ test('visual blocks are named, not dumped', () => {
   assert.match(toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```'), /（图表：每日决策数，形状在工作台里看）/)
 })
 
-test('a broken spec degrades to one line', () => {
+test('a broken spec keeps its neighbours and says what it salvaged', () => {
   const out = toDingTalk('前一句\n\n```dsh-ui\n{"items":[ oops\n```\n后一句')
-  assert.match(out, /结构化卡片/)
+  assert.match(out, /卡片 JSON 不完整/)
   assert.match(out, /前一句/)
   assert.match(out, /后一句/)
+  assert.doesNotMatch(out, /显示不了|已省略/)
 })
 
 test('an ordinary code fence is kept, bounded', () => {

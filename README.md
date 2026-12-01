@@ -66,7 +66,7 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 ## 卡片内容怎么变成文字
 
-回复里常有 ```dsh-ui 的结构化卡片（GUI 渲染成表格/键值/图表）。钉钉没有这个渲染器，所以发之前先翻译：`keyvalue` → 「· 键：值」，`table` → 表头 + 逐行，`callout` → 标题 + 正文，`code` → 代码块（截 20 行），图表类 → 一行「（图表：标题，形状在工作台里看）」。解析失败的卡片省略成一行，不会把 JSON 原样贴进群里。
+回复里常有 ```dsh-ui 的结构化卡片（GUI 渲染成表格/键值/图表）。钉钉没有这个渲染器，所以发之前先翻译：`keyvalue` → 「· 键：值」，`table` → **Markdown 表格**（钉钉会渲染），`callout` → 标题 + 正文，`code` → 代码块（截 20 行），图表类 → 一行「（图表：标题，形状在工作台里看）」。解析失败的卡片省略成一行，不会把 JSON 原样贴进群里。
 
 ## 设置界面
 
