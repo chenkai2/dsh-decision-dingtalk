@@ -115,3 +115,25 @@ test('an unterminated card fence never dumps its JSON as prose', () => {
   assert.match(out, /· a：1/)
   assert.doesNotMatch(out, /"type"|"pairs"/)
 })
+
+test('a table is isolated by blank lines so DingTalk renders it as a table', () => {
+  const out = toDingTalk('**结论**\n\n```dsh-ui\n{"items":[{"type":"table","columns":["项","结果"],"rows":[["A","1"]]}]}\n```\n\n后面还有一句')
+  const lines = out.split('\n')
+  const head = lines.findIndex(line => line.startsWith('| 项 |'))
+  assert.ok(head > 0)
+  assert.equal(lines[head - 1], '', '表头前必须有空行')
+  assert.equal(lines.at(-1), '后面还有一句')
+  assert.equal(lines.at(-2), '', '表格后与正文之间必须有空行')
+})
+
+test('table rows stay adjacent, without blank lines between them', () => {
+  const spec = { items: [{ type: 'table', columns: ['a'], rows: [['1'], ['2'], ['3']] }] }
+  const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
+  assert.doesNotMatch(out, /\|\n\n\|/u)
+})
+
+test('a code fence inside a table cell does not split the table', () => {
+  const spec = { items: [{ type: 'table', columns: ['a'], rows: [['```x```']] }] }
+  const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
+  assert.match(out, /^\| ```x``` \|$/mu)
+})
