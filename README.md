@@ -60,6 +60,10 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 `dws chat message list --user <自己>` 读到的是「和自己的私聊」，读不到机器人单聊会话——所以私聊目标只能单向通知，回复收不回来。群聊两个方向都通，因此推荐建一个只有你 + 机器人的小群（`dws chat +chat-create --name "DSH 决策通道" --bots <robotCode> --yes`）当决策通道。
 
+## 排查路由没挂上
+
+设置页报 404 时，先看插件是否被 DSH 跳过（`engines.dsh` 与运行时版本不符会在加载时整包跳过），再看路由前缀：`/api/decision-dingtalk`。需要进程内细节时用 `DSH_DECISION_DINGTALK_TRACE=1` 启动，apply 会写 `/tmp/decision-dingtalk-trace.log`（哪个服务、走哪条路、注册时有没有抛错）。默认不写文件。
+
 ## 单条消息的长度上限
 
 钉钉会**拒收**超长正文而不是自动截断，所以出站前统一过一道闸：`push.maxBodyChars`（默认 5500）以内原样发，超出就按行切到最后一行完整的内容，并在末尾加「…（超长已截断）」。完成卡的 `behavior.completionTailChars`（默认 5000）是正文截取长度，两者别设反。

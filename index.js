@@ -16,8 +16,11 @@ export const name = 'decision-dingtalk'
 /** Package identity shown on the settings page. */
 const PACKAGE_NAME = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).name
 
-/** Where the load diagnostics go, so a mount failure can be read after a restart. */
+/** Where the load diagnostics go when tracing is on. */
 const TRACE_FILE = '/tmp/decision-dingtalk-trace.log'
+
+/** Tracing is off unless this is set; a mount failure is otherwise only a log line. */
+const TRACE_ENABLED = process.env.DSH_DECISION_DINGTALK_TRACE === '1'
 
 /**
  * Append one diagnostic line.
@@ -25,6 +28,7 @@ const TRACE_FILE = '/tmp/decision-dingtalk-trace.log'
  * @returns {void}
  */
 function trace(message) {
+  if (!TRACE_ENABLED) return
   try {
     appendFileSync(TRACE_FILE, `${new Date().toISOString()} ${message}\n`)
   } catch {
