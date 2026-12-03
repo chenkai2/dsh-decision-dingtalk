@@ -137,3 +137,25 @@ test('a code fence inside a table cell does not split the table', () => {
   const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
   assert.match(out, /^\| ```x``` \|$/mu)
 })
+
+test('a card that stopped two closers early still renders', () => {
+  // 真实形态：{"items":[{…}]} 少了外层的 ]}
+  const out = toDingTalk('```dsh-ui\n{"items":[{"type":"keyvalue","pairs":[{"key":"巡检","value":"每 15 分钟"}]}\n```')
+  assert.match(out, /· 巡检：每 15 分钟/)
+  assert.doesNotMatch(out, /JSON 不完整/)
+})
+
+test('a code fence inside a card value does not cut the card short', () => {
+  const spec = { items: [{ type: 'keyvalue', pairs: [{ key: '战报样例', value: '```\n🏆 赢了！\n```' }] }] }
+  const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
+  assert.match(out, /· 战报样例：/)
+  assert.match(out, /🏆 赢了！/)
+  assert.doesNotMatch(out, /JSON 不完整/)
+})
+
+test('a broken card ends at its own fence, not past it', () => {
+  const out = toDingTalk('前一句\n\n```dsh-ui\n{"items":[{"type":"keyvalue","pairs":[{"key":"a","value":"1"}]}\n```\n后一句')
+  assert.match(out, /· a：1/)
+  assert.match(out, /后一句/)
+  assert.doesNotMatch(out, /```/u)
+})
