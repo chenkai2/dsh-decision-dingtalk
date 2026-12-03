@@ -35,12 +35,12 @@ export function apply(ctx, rawConfig) {
       ? undefined
       : createBridge({ ctx, config, transport: createTransport(config, logger), logger })
 
-    // The settings routes need the host web server. Mount them through an
-    // optional child so a composition without one still runs the bridge.
+    // Routes go through the Host Connection service, so DSH's own admission
+    // (cookie / Host / Origin checks) applies to every request they answer.
     const mount = (scope) => scope.effect(() => registerHostApi({
       // The plugin's own context: `ctx.fiber.entry` is the config row the editor writes.
       ctx,
-      webServer: scope.webServer,
+      connection: scope.connection,
       config: () => config,
       logger,
       pending: () => bridge?.pending() ?? 0,
@@ -50,7 +50,7 @@ export function apply(ctx, rawConfig) {
       },
       pluginName: PACKAGE_NAME,
     }), 'decision-dingtalk: settings routes')
-    ctx.inject(['webServer'], mount)
+    ctx.inject(['connection'], mount)
 
     return () => { bridge?.dispose() }
   }, 'decision-dingtalk: bridge and settings routes')

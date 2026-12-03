@@ -70,6 +70,11 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 回复里常有 ```dsh-ui 的结构化卡片（GUI 渲染成表格/键值/图表）。钉钉没有这个渲染器，所以发之前先翻译：`keyvalue` → 「· 键：值」，`table` → **Markdown 表格**（前后各留一个空行，钉钉才按表格渲染；紧贴标题会被压成带竖线的一段），`callout` → 标题 + 正文，`code` → 代码块（截 20 行），图表类 → 一行「（图表：标题，形状在工作台里看）」。解析失败的卡片省略成一行，不会把 JSON 原样贴进群里。
 
+## 需求与权限
+
+- 需要 DSH **≥ 0.2.3**（`engines.dsh`），设置页的路由走 `connection.fetch.register`，请求要过 DSH 自己的准入校验（Cookie / Host / Origin）。
+- 宿主侧只读你本机的 `dws` 与 profile 的配置行；不额外开口子、不绕过准入。
+
 ## 设置界面
 
 设置 → 「等你决策 · 钉钉」：
