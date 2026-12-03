@@ -35,22 +35,28 @@ export function apply(ctx, rawConfig) {
       ? undefined
       : createBridge({ ctx, config, transport: createTransport(config, logger), logger })
 
-    // Routes go through the Host Connection service, so DSH's own admission
-    // (cookie / Host / Origin checks) applies to every request they answer.
-    const mount = (scope) => scope.effect(() => registerHostApi({
-      // The plugin's own context: `ctx.fiber.entry` is the config row the editor writes.
-      ctx,
-      connection: scope.connection,
-      config: () => config,
-      logger,
-      pending: () => bridge?.pending() ?? 0,
-      sendTest: async (text) => {
-        if (bridge === undefined) return { ok: false, error: `还不能发送：${config.problems.join('；') || '插件未启用'}` }
-        return bridge.sendTest(text)
-      },
-      pluginName: PACKAGE_NAME,
-    }), 'decision-dingtalk: settings routes')
-    ctx.inject(['connection'], mount)
+    // Prefer the Host Connection service (its admission checks every request);
+    // fall back to the raw web server so an older composition still answers.
+    let mounted = false
+    const mount = (scope, extra) => {
+      if (mounted) return
+      mounted = true
+      scope.effect(() => registerHostApi({
+        // The plugin's own context: `ctx.fiber.entry` is the config row the editor writes.
+        ctx,
+        ...extra,
+        config: () => config,
+        logger,
+        pending: () => bridge?.pending() ?? 0,
+        sendTest: async (text) => {
+          if (bridge === undefined) return { ok: false, error: `还不能发送：${config.problems.join('；') || '插件未启用'}` }
+          return bridge.sendTest(text)
+        },
+        pluginName: PACKAGE_NAME,
+      }), 'decision-dingtalk: settings routes')
+    }
+    ctx.inject(['connection'], scope => mount(scope, { connection: scope.connection }))
+    ctx.inject(['webServer'], scope => mount(scope, { webServer: scope.webServer }))
 
     return () => { bridge?.dispose() }
   }, 'decision-dingtalk: bridge and settings routes')

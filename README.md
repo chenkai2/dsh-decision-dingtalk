@@ -72,7 +72,8 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 ## 需求与权限
 
-- 需要 DSH **≥ 0.2.3**（`engines.dsh`），设置页的路由走 `connection.fetch.register`，请求要过 DSH 自己的准入校验（Cookie / Host / Origin）。
+- `engines.dsh: ^0.2.1-alpha.2`。设置页的路由**优先**注册在 Host Connection 服务上（`connection.fetch.register`，请求过 DSH 自己的 Cookie / Host / Origin 准入）；这份组合里没有该服务时，自动退回 `webServer.register`（`auth: 'required'` + 本人校验），所以老版本/裁剪组合也能用。
+- `connection.fetch.register` 自 **DSH 0.1.2-alpha.1** 起提供（`feat(connection): register exact Fetch routes`，2026-08-27），因此当前支持的所有版本都会走准入路径。
 - 宿主侧只读你本机的 `dws` 与 profile 的配置行；不额外开口子、不绕过准入。
 
 ## 设置界面

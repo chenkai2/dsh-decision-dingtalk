@@ -82,3 +82,65 @@ test('a handler failure becomes a JSON 500 instead of a rejected promise', async
   assert.match((await response.json()).error, /boom/)
   dispose()
 })
+
+test('without a Connection service the routes fall back to the web server', async () => {
+  const routes = []
+  const dispose = registerHostApi({
+    ctx: { get: () => undefined, fiber: { entry: { id: 'x' } } },
+    webServer: {
+      register(route) {
+        routes.push(route)
+        return () => {}
+      },
+    },
+    config: () => resolveConfig({ target: 'oc_group', push: { robotCode: 'r' }, read: { mode: 'none' } }),
+    logger: { warn() {}, debug() {}, info() {} },
+    pending: () => 2,
+    sendTest: async () => ({ ok: true }),
+    pluginName: 'pkg',
+  })
+  // 6 条路由归并成 5 个 path（/config 的 GET 与 POST 共用一次注册）
+  assert.equal(routes.length, 5)
+  for (const route of routes) {
+    assert.equal(route.kind, 'exact')
+    assert.equal(route.auth, 'required', '回退路径必须要求登录态')
+  }
+  dispose()
+})
+
+test('a non-owner is refused on the fallback path', async () => {
+  let handler
+  registerHostApi({
+    ctx: { get: () => undefined, fiber: { entry: { id: 'x' } } },
+    webServer: { register: (route) => { if (route.path.endsWith('/config')) handler = route.handler; return () => {} } },
+    config: () => resolveConfig({ target: 'oc', push: { robotCode: 'r' }, read: { mode: 'none' } }),
+    logger: { warn() {}, debug() {}, info() {} },
+    pending: () => 0,
+    sendTest: async () => ({ ok: true }),
+    pluginName: 'p',
+  })
+  const response = { writableEnded: false, writeHead(code) { this.status = code }, end() { this.writableEnded = true } }
+  await handler({ method: 'GET', url: '/decision-dingtalk/config', [Symbol.asyncIterator]: async function* () {} }, response, { principal: { kind: 'viewer' } })
+  assert.equal(response.status, 403)
+})
+
+test('the fallback answers a normal GET with JSON', async () => {
+  let handler
+  registerHostApi({
+    ctx: { get: () => undefined, fiber: { entry: { id: 'x' } } },
+    webServer: { register: (route) => { if (route.path.endsWith('/config')) handler = route.handler; return () => {} } },
+    config: () => resolveConfig({ target: 'oc', push: { robotCode: 'r' }, read: { mode: 'none' } }),
+    logger: { warn() {}, debug() {}, info() {} },
+    pending: () => 5,
+    sendTest: async () => ({ ok: true }),
+    pluginName: 'p',
+  })
+  const response = {
+    writableEnded: false,
+    writeHead(code) { this.status = code },
+    end(body) { this.writableEnded = true; this.body = body },
+  }
+  await handler({ method: 'GET', url: '/decision-dingtalk/config', [Symbol.asyncIterator]: async function* () {} }, response, { principal: { kind: 'owner' } })
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).pending, 5)
+})
