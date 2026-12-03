@@ -72,10 +72,17 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 ## 需求与权限
 
-- `engines.dsh: ^0.2.1-alpha.2`。设置页的路由**优先**注册在 Host Connection 服务上（`connection.fetch.register`，请求过 DSH 自己的 Cookie / Host / Origin 准入）；这份组合里没有该服务时，自动退回 `webServer.register`（`auth: 'required'` + 本人校验），所以老版本/裁剪组合也能用。
-- `connection.fetch.register` 自 **DSH 0.1.2-alpha.1** 起提供（`feat(connection): register exact Fetch routes`，2026-08-27），因此当前支持的所有版本都会走准入路径。
-- 宿主侧只读你本机的 `dws` 与 profile 的配置行；不额外开口子、不绕过准入。
+- `engines.dsh: ">=0.1.7-alpha.1 <0.3.0"`。下限取**实际用到的 API** 里最晚出现的那个，而不是「注册路由用的那个」：
 
+  | 依赖 | 最早出现的版本 |
+  |---|---|
+  | `turn/end`、`approval/request`、`ctx.fiber.entry`、宿主 `connection` | `dsh-v0.1.0-rc.7` |
+  | `user-questions/request`、`sessionController.prompt`、`connection.fetch.register` | `dsh-v0.1.2-alpha.1` |
+  | `configEditor.edit`（设置页保存） | `dsh-v0.1.7-alpha.1` |
+
+  于是 `0.1.7-alpha.1` 起全功能可用（含设置页保存）；低于它的组合里，插件其余功能可用，只有「保存」会明确报错。
+  上界 `<0.3.0` 是显式写的：caret 在 `0.x` 上只管一条小版本线（`^0.1.7` = `>=0.1.7 <0.2.0`），用它会把 `0.2.x` 挡在外面。
+- **路由按服务可用性自动选择**：优先 `connection.fetch.register`（请求过 DSH 的 Cookie / Host / Origin 准入）；组合里没有该服务时退回 `webServer.register`（`auth: 'required'` + 本人校验）。因此注册 API 不再是版本门槛。
 ## 设置界面
 
 设置 → 「等你决策 · 钉钉」：
