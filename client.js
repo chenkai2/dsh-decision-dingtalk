@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const API = '/decision-dingtalk'
+    const API = '/api/decision-dingtalk'
 
     const S = {
       page: { display: 'grid', gap: 18, color: 'var(--dsw-alias-label-primary)' },

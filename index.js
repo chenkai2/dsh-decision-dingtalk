@@ -40,6 +40,10 @@ export function apply(ctx, rawConfig) {
     let mounted = false
     const mount = (scope, extra) => {
       if (mounted) return
+      // Claim the mount only when this service can actually take the routes: a
+      // Connection without `fetch` must not stop the web server from trying.
+      if (typeof extra.connection?.fetch?.register !== 'function'
+        && typeof extra.webServer?.register !== 'function') return
       mounted = true
       scope.effect(() => registerHostApi({
         // The plugin's own context: `ctx.fiber.entry` is the config row the editor writes.

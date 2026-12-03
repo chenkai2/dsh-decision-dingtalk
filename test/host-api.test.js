@@ -37,12 +37,12 @@ function mount(overrides = {}) {
 test('every route is registered on the Connection service', () => {
   const { connection, dispose } = mount()
   assert.deepEqual([...connection.routes.keys()].sort(), [
-    'GET /decision-dingtalk/config',
-    'GET /decision-dingtalk/members',
-    'GET /decision-dingtalk/options',
-    'GET /decision-dingtalk/probe',
-    'POST /decision-dingtalk/config',
-    'POST /decision-dingtalk/test',
+    'GET /api/decision-dingtalk/config',
+    'GET /api/decision-dingtalk/members',
+    'GET /api/decision-dingtalk/options',
+    'GET /api/decision-dingtalk/probe',
+    'POST /api/decision-dingtalk/config',
+    'POST /api/decision-dingtalk/test',
   ])
   for (const route of connection.routes.values()) assert.equal(route.requestBody, 'buffered')
   dispose()
@@ -51,7 +51,7 @@ test('every route is registered on the Connection service', () => {
 
 test('the config route answers without touching dws', async () => {
   const { connection, dispose } = mount()
-  const response = await connection.routes.get('GET /decision-dingtalk/config').fetch(
+  const response = await connection.routes.get('GET /api/decision-dingtalk/config').fetch(
     new Request(`http://localhost${API_BASE}/config`),
   )
   assert.equal(response.status, 200)
@@ -64,7 +64,7 @@ test('the config route answers without touching dws', async () => {
 
 test('the members route refuses a request without a group', async () => {
   const { connection, dispose } = mount()
-  const response = await connection.routes.get('GET /decision-dingtalk/members').fetch(
+  const response = await connection.routes.get('GET /api/decision-dingtalk/members').fetch(
     new Request(`http://localhost${API_BASE}/members`),
   )
   assert.equal(response.status, 400)
@@ -75,7 +75,7 @@ test('a handler failure becomes a JSON 500 instead of a rejected promise', async
   const { connection, dispose } = mount({
     pending: () => { throw new Error('boom') },
   })
-  const response = await connection.routes.get('GET /decision-dingtalk/config').fetch(
+  const response = await connection.routes.get('GET /api/decision-dingtalk/config').fetch(
     new Request(`http://localhost${API_BASE}/config`),
   )
   assert.equal(response.status, 500)
