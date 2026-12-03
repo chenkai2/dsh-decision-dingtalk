@@ -41,7 +41,8 @@ test('routes go through connection.fetch when the service is present', () => {
     webServer: { register: (route) => { store.push(`web ${route.path}`); return () => {} } },
   })
   apply(harness.ctx, { target: 'oc', push: { robotCode: 'r' }, read: { mode: 'none' } })
-  assert.equal(store.length, 6)
+  // 6 条路由归并为 5 个 path（/config 的 GET 与 POST 共用一次注册）
+  assert.equal(store.length, 5)
   assert.ok(store.every(entry => entry.startsWith('fetch ')))
   assert.ok(store.every(entry => entry.includes(`${API_BASE}/`)))
   assert.match(harness.logs.join('\n'), /settings routes on connection\.fetch/u)

@@ -3,9 +3,9 @@
  *
  * Watches the decisions any Session is waiting on, forwards them to DingTalk,
  * and settles them from a chat reply or from the workstation, whichever answers
- * first. The same row also serves the settings section through same-origin routes.
+ * first. The same row also serves the settings section through host routes.
  */
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { resolveConfig } from './lib/config.js'
 import { createBridge } from './lib/bridge.js'
 import { createTransport } from './lib/transport.js'
@@ -16,6 +16,22 @@ export const name = 'decision-dingtalk'
 /** Package identity shown on the settings page. */
 const PACKAGE_NAME = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).name
 
+/** Where the load diagnostics go, so a mount failure can be read after a restart. */
+const TRACE_FILE = '/tmp/decision-dingtalk-trace.log'
+
+/**
+ * Append one diagnostic line.
+ * @param {string} message What happened.
+ * @returns {void}
+ */
+function trace(message) {
+  try {
+    appendFileSync(TRACE_FILE, `${new Date().toISOString()} ${message}\n`)
+  } catch {
+    // Diagnostics must never break loading.
+  }
+}
+
 /**
  * Install the bridge and its settings routes for this profile.
  * @param {any} ctx Plugin context.
@@ -23,49 +39,88 @@ const PACKAGE_NAME = JSON.parse(readFileSync(new URL('./package.json', import.me
  * @returns {void}
  */
 export function apply(ctx, rawConfig) {
-  const logger = ctx.logger('decision-dingtalk')
+  const logger = ctx.logger(name)
   const config = resolveConfig(rawConfig)
   // The routes answer even when the bridge is inert, so the page can show why.
   ctx.effect(() => {
-    if (config.problems.length > 0) logger.warn(`not active yet: ${config.problems.join('; ')}`)
-    else logger.info(`watching decisions, push=${config.push.mode} read=${config.read.mode} `
-      + `target=${config.target.kind}:${config.target.id}`)
-
-    const bridge = config.problems.length > 0 || !config.enabled
-      ? undefined
-      : createBridge({ ctx, config, transport: createTransport(config, logger), logger })
-
-    // Prefer the Host Connection service (its admission checks every request);
-    // fall back to the raw web server so an older composition still answers.
-    let mounted = false
-    const mount = (scope, extra) => {
-      if (mounted) return
-      // Claim the mount only when this service can actually take the routes: a
-      // Connection without `fetch` must not stop the web server from trying.
-      if (typeof extra.connection?.fetch?.register !== 'function'
-        && typeof extra.webServer?.register !== 'function') return
-      mounted = true
-      logger.info(`settings routes on ${extra.connection !== undefined ? 'connection.fetch' : 'webServer'}`)
-      scope.effect(() => registerHostApi({
-        // The plugin's own context: `ctx.fiber.entry` is the config row the editor writes.
-        ctx,
-        ...extra,
-        config: () => config,
-        logger,
-        pending: () => bridge?.pending() ?? 0,
-        sendTest: async (text) => {
-          if (bridge === undefined) return { ok: false, error: `还不能发送：${config.problems.join('；') || '插件未启用'}` }
-          return bridge.sendTest(text)
-        },
-        pluginName: PACKAGE_NAME,
-      }), 'decision-dingtalk: settings routes')
+    try {
+      return start(ctx, config, logger)
+    } catch (error) {
+      trace(`apply failed: ${error?.message ?? error}`)
+      throw error
     }
-    // Read the service through the reflection layer: the injected scope exposes
-    // its services as traceable proxies, and `ctx.get`/property reads can come
-    // back empty depending on the composition.
-    ctx.inject(['connection'], scope => mount(scope, { connection: scope.reflect.get('connection') }))
-    ctx.inject(['webServer'], scope => mount(scope, { webServer: scope.reflect.get('webServer') }))
-
-    return () => { bridge?.dispose() }
   }, 'decision-dingtalk: bridge and settings routes')
+}
+
+/**
+ * Build the bridge and mount the settings routes.
+ * @param {any} ctx Plugin context.
+ * @param {any} config Resolved config.
+ * @param {any} logger Plugin logger.
+ * @returns {() => void} Disposer for this load.
+ */
+function start(ctx, config, logger) {
+  if (config.problems.length > 0) logger.warn(`not active yet: ${config.problems.join('; ')}`)
+  else logger.info(`watching decisions, push=${config.push.mode} read=${config.read.mode} `
+    + `target=${config.target.kind}:${config.target.id}`)
+
+  const bridge = config.problems.length > 0 || !config.enabled
+    ? undefined
+    : createBridge({ ctx, config, transport: createTransport(config, logger), logger })
+
+  // Prefer the Host Connection service (its admission checks every request);
+  // fall back to the raw web server, which only enforces "authenticated".
+  let mounted = false
+  const mount = (scope, extra) => {
+    if (mounted) return
+    // Claim the mount only when this service can actually take the routes: a
+    // Connection without `fetch` must not stop the web server from trying.
+    if (typeof extra.connection?.fetch?.register !== 'function'
+      && typeof extra.webServer?.register !== 'function') return
+    mounted = true
+    const transport = extra.connection !== undefined ? 'connection.fetch' : 'webServer'
+    logger.info(`settings routes on ${transport}`)
+    trace(`mounting on ${transport}`)
+    scope.effect(() => {
+      try {
+        return registerHostApi({
+          // The plugin's own context: `ctx.fiber.entry` is the config row the editor writes.
+          ctx,
+          ...extra,
+          config: () => config,
+          logger,
+          pending: () => bridge?.pending() ?? 0,
+          sendTest: async (text) => {
+            if (bridge === undefined) return { ok: false, error: `还不能发送：${config.problems.join('；') || '插件未启用'}` }
+            return bridge.sendTest(text)
+          },
+          pluginName: PACKAGE_NAME,
+        })
+      } catch (error) {
+        trace(`registerHostApi threw: ${error?.message ?? error}`)
+        throw error
+      }
+    }, 'decision-dingtalk: settings routes')
+  }
+
+  /**
+   * Read one service from an inject scope.
+   * @param {any} scope Injected scope.
+   * @param {string} serviceName Service name.
+   * @returns {any} The service, or undefined.
+   */
+  const readService = (scope, serviceName) => {
+    try {
+      return scope?.reflect?.get?.(serviceName)
+    } catch (error) {
+      trace(`read ${serviceName} threw: ${error?.message ?? error}`)
+      return undefined
+    }
+  }
+
+  // A service is only readable inside its inject scope; `ctx.root` throws without one.
+  ctx.inject(['connection'], scope => mount(scope, { connection: readService(scope, 'connection') }))
+  ctx.inject(['webServer'], scope => mount(scope, { webServer: readService(scope, 'webServer') }))
+
+  return () => { bridge?.dispose() }
 }
