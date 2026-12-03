@@ -66,6 +66,8 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 ## 卡片内容怎么变成文字
 
+**围栏解析对齐 dsh-genui 的规则**（移植自它的 `fence-language.ts` / `fence-repair.ts`）：标签带尾标点（`` ```dsh-ui> ``）也认；表格的两种写错形态（`{"columns":[…],["rows":[…]]}` 与 `{"columns":[…],[[…]]}`）都会重写成正常 rows；JSON 括号少写/多写、尾部跟散文、键没有值，都会先修再解析。
+
 回复里常有 ```dsh-ui 的结构化卡片（GUI 渲染成表格/键值/图表）。钉钉没有这个渲染器，所以发之前先翻译：`keyvalue` → 「· 键：值」，`table` → **Markdown 表格**（前后各留一个空行，钉钉才按表格渲染；紧贴标题会被压成带竖线的一段），`callout` → 标题 + 正文，`code` → 代码块（截 20 行），图表类 → 一行「（图表：标题，形状在工作台里看）」。解析失败的卡片省略成一行，不会把 JSON 原样贴进群里。
 
 ## 设置界面

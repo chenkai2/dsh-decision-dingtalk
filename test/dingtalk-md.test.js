@@ -159,3 +159,38 @@ test('a broken card ends at its own fence, not past it', () => {
   assert.match(out, /后一句/)
   assert.doesNotMatch(out, /```/u)
 })
+
+test('a grid/col nesting still yields its content', () => {
+  const spec = { items: [{ type: 'grid', children: [
+    { type: 'col', children: [{ type: 'keyvalue', pairs: [{ key: '版本', value: '0.3.7' }] }] },
+    { type: 'col', children: [{ type: 'stat', label: '用例', value: 87 }] },
+  ] }] }
+  const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
+  assert.match(out, /· 版本：0\.3\.7/)
+  assert.match(out, /· 用例：87/)
+  assert.doesNotMatch(out, /无法转成文字|（grid）|（col）/u)
+})
+
+test('tabs, timeline and steps keep their text', () => {
+  const tabs = { items: [{ type: 'tabs', tabs: [
+    { label: '第一页', content: [{ type: 'text', text: '甲' }] },
+    { label: '第二页', content: [{ type: 'text', text: '乙' }] },
+  ] }] }
+  const out = toDingTalk('```dsh-ui\n' + JSON.stringify(tabs) + '\n```')
+  assert.match(out, /第一页/)
+  assert.match(out, /甲/)
+  assert.match(out, /乙/)
+})
+
+test('an unknown component still contributes its text', () => {
+  const spec = { items: [{ type: 'something-new', title: '新组件', text: '这是它说的话' }] }
+  const out = toDingTalk('```dsh-ui\n' + JSON.stringify(spec) + '\n```')
+  assert.match(out, /新组件/)
+  assert.match(out, /这是它说的话/)
+  assert.doesNotMatch(out, /（something-new）/u)
+})
+
+test('a fence label with trailing punctuation is still a card', () => {
+  const out = toDingTalk('```dsh-ui>\n{"items":[{"type":"keyvalue","pairs":[{"key":"a","value":"1"}]}]}\n```')
+  assert.match(out, /· a：1/)
+})
