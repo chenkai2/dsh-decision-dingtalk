@@ -45,6 +45,7 @@ export function apply(ctx, rawConfig) {
       if (typeof extra.connection?.fetch?.register !== 'function'
         && typeof extra.webServer?.register !== 'function') return
       mounted = true
+      logger.info(`settings routes on ${extra.connection !== undefined ? 'connection.fetch' : 'webServer'}`)
       scope.effect(() => registerHostApi({
         // The plugin's own context: `ctx.fiber.entry` is the config row the editor writes.
         ctx,
@@ -59,8 +60,11 @@ export function apply(ctx, rawConfig) {
         pluginName: PACKAGE_NAME,
       }), 'decision-dingtalk: settings routes')
     }
-    ctx.inject(['connection'], scope => mount(scope, { connection: scope.connection }))
-    ctx.inject(['webServer'], scope => mount(scope, { webServer: scope.webServer }))
+    // Read the service through the reflection layer: the injected scope exposes
+    // its services as traceable proxies, and `ctx.get`/property reads can come
+    // back empty depending on the composition.
+    ctx.inject(['connection'], scope => mount(scope, { connection: scope.reflect.get('connection') }))
+    ctx.inject(['webServer'], scope => mount(scope, { webServer: scope.reflect.get('webServer') }))
 
     return () => { bridge?.dispose() }
   }, 'decision-dingtalk: bridge and settings routes')
