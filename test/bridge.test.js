@@ -42,7 +42,7 @@ function harness(overrides = {}) {
     read: { mode: 'none' },
     ...overrides,
   })
-  const bridge = createBridge({ ctx, config, transport, logger, now: () => new Date(2026, 10, 27, 12, 0) })
+  const bridge = createBridge({ ctx, config, transport, logger, now: () => new Date(2026, 10, 27, 12, 0), unreadGraceMs: 10 })
   return {
     bridge,
     sends,
@@ -456,7 +456,8 @@ test('a failed turn says why', async () => {
   h.commit('sess-1', start(1, 1_000))
   h.commit('sess-1', end(1, 60_000, 'error', { error: { message: 'provider said no' } }))
   await until(() => h.sends.length === 1)
-  assert.match(h.sends[0].text, /❌ 跑失败了/)
+  assert.match(h.sends[0].text, /❌ 跑挂了/)
+  assert.match(h.sends[0].title, /跑挂了/)
   assert.match(h.sends[0].text, /provider said no/)
   h.bridge.dispose()
 })
@@ -507,5 +508,71 @@ test('a completion card translates card fences instead of pasting JSON', async (
   const body = h.sends[0].text
   assert.match(body, /· 版本：0\.4\.0/)
   assert.doesNotMatch(body, /"type"|dsh-ui/)
+  h.bridge.dispose()
+})
+
+test('unread mode stays silent for a turn that ends while the row is being read', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  // 读数已挂上（空流即可）：完成通知交给读数驱动
+  h.bridge.attachReadingState({ async *follow() {} })
+  h.commit('sess-1', start(1, 1_000))
+  h.commit('sess-1', end(1, 60_000, 'completed'))
+  // 完成通知由读数驱动：turn/end 自己不发
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(h.sends.length, 0)
+  h.bridge.dispose()
+})
+
+test('unread mode sends one card when the completion stays unread', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  const records = []
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'sess-1', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  assert.match(h.sends[0].text, /✅ 跑完了/)
+  records.push(h.sends[0].title)
+  h.bridge.dispose()
+})
+
+test('unread mode drops the card when the completion is read inside the grace period', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  // 读者正看着这个会话：turn/end 之后客户端立刻 acknowledge，先于宽限期
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'sess-1', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+      await new Promise(resolve => setTimeout(resolve, 3))
+      yield { type: 'changed', state: { sessionId: 'sess-1', completedTurn: 1, readTurn: 1, failed: false, manualUnread: false } }
+    },
+  })
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal(h.sends.length, 0)
+  h.bridge.dispose()
+})
+
+test('unread mode reports a failed completion with the failure tone', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'sess-1', completedTurn: 1, readTurn: 0, failed: true, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  assert.match(h.sends[0].text, /❌ 跑挂了/)
+  assert.match(h.sends[0].title, /跑挂了/)
+  h.bridge.dispose()
+})
+
+test('unread mode without the Host service still falls back to the timed notice', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.commit('sess-1', start(1, 1_000))
+  h.commit('sess-1', end(1, 60_000, 'completed'))
+  await until(() => h.sends.length === 1)
+  assert.match(h.sends[0].text, /✅ 跑完了/)
   h.bridge.dispose()
 })

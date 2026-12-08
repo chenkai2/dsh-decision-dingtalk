@@ -92,6 +92,7 @@ window.__ModuleLoader__.load({
           requireToken: next.config.behavior.requireToken,
           textQuestions: next.config.behavior.textQuestions,
           completionNotify: next.config.behavior.completionNotify,
+          completionOnlyUnread: next.config.behavior.completionOnlyUnread,
           completionMinSeconds: next.config.behavior.completionMinSeconds,
           includeSubagents: next.config.behavior.includeSubagents,
         })
@@ -149,6 +150,7 @@ window.__ModuleLoader__.load({
                 requireToken: form.requireToken,
                 textQuestions: form.textQuestions,
                 completionNotify: form.completionNotify,
+                completionOnlyUnread: form.completionOnlyUnread,
                 completionMinSeconds: Number(form.completionMinSeconds),
                 includeSubagents: form.includeSubagents,
               },
@@ -265,7 +267,15 @@ window.__ModuleLoader__.load({
           h(Check, { label: '只有一张卡在等时也允许不带 #token 的裸回复', checked: !form.requireToken, onChange: value => patch('requireToken')(!value) }),
           h(Check, { label: '也转发「文本里问的待确认」', checked: form.textQuestions, onChange: patch('textQuestions') }),
           h(Check, { label: '跑完了也发一条（不需要回复）', checked: form.completionNotify, onChange: patch('completionNotify') }),
-          h(Row, { label: '只在跑超过多少秒的轮次发完成通知', hint: '0 表示每轮都发；失败的轮次不受这个门槛限制。' },
+          h(Check, {
+            label: '只在「未读」时发完成通知（与列表里的绿点同判据）',
+            checked: form.completionOnlyUnread,
+            onChange: patch('completionOnlyUnread'),
+          }),
+          h('p', { style: S.hint }, form.completionOnlyUnread
+            ? '只看真实未读：你正看着这个会话时不会推送；「跑完了」与「跑挂了」是两种语气。下面那个秒数门槛在这种情况下不起作用。'
+            : '默认关。打开后按宿主的未读状态判定，正看着的会话不推。'),
+          h(Row, { label: '只在跑超过多少秒的轮次发完成通知', hint: '0 表示每轮都发；失败的轮次不受这个门槛限制。开启「只在未读时」后此项不参与判定。' },
             h('input', {
               style: S.input, type: 'number', min: 0, max: 3600, value: form.completionMinSeconds,
               onChange: event => patch('completionMinSeconds')(event.target.value),

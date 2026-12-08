@@ -122,6 +122,22 @@ function start(ctx, config, logger) {
     }
   }
 
+  // Unread-driven mode needs the Host reading state the session row's dot uses.
+  if (config.behavior.completionOnlyUnread === true && bridge !== undefined) {
+    ctx.inject(['sessionStatus'], scope => {
+      const status = readService(scope, 'sessionStatus')
+      if (status === undefined) {
+        logger.warn('completionOnlyUnread is on but this composition has no sessionStatus; '
+          + 'falling back to the timed completion notice')
+        return
+      }
+      scope.effect(() => {
+        bridge.attachReadingState(status)
+        return () => {}
+      }, 'decision-dingtalk: unread completions')
+    })
+  }
+
   // A service is only readable inside its inject scope; `ctx.root` throws without one.
   ctx.inject(['connection'], scope => mount(scope, { connection: readService(scope, 'connection') }))
   ctx.inject(['webServer'], scope => mount(scope, { webServer: readService(scope, 'webServer') }))

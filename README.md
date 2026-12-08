@@ -11,7 +11,8 @@
 | 工具审批 | `approval/request` | 「🔔 需要你批准 · 会话名」+ 工具名 + 原因，回 `#a7k2 批准` / `#a7k2 拒绝` |
 | 计划待审 | `user-questions/request`（`plan-review` 意图） | 「❓ 需要你决定」+ 选项，回 `#q2x9 1` 或 `#q2x9 批准` |
 | 提问 | `user-questions/request` | 同上；没有选项时直接回文字就是答案 |
-| 跑完了 / 跑失败了 | `turn/end`（completed / error / max-tokens） | 「✅ 跑完了」+ 耗时 + 结尾摘要（默认 5000 字），**不需要回复**；失败的带错误原文 |
+| 跑完了 | `turn/end`（`completed` / `max-tokens`） | 「✅ 跑完了」+ 耗时 + 结尾摘要（默认 5000 字），**不需要回复** |
+| 跑挂了 | `turn/end`（`error`） | 「❌ 跑挂了」+「**停在这里**：错误原文」，不贴正文，只提醒回会话看现场 |
 | 文本里的「待确认」 | 回合结束时最后一条回复（如「要不要我现在发版？」「待确认 等你拍板」） | 「💬 等你回一句」+ **该回合收盘那一段原文**（约 1200 字）+ 工作目录 + 会话名；你的答复会**作为一条新消息发进那个会话** |
 
 它**不替你做决定**：只是把已经在等你的那张卡复制一份到钉钉，两侧同时可答。
@@ -49,6 +50,7 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
       textQuestions: true        # 也盯「文本里问的待确认」；false 只盯审批/提问控件
       textQuestionMinutes: 180   # 这类卡最多等多久（分钟后自动作废）
       completionNotify: true     # 跑完了也发一条（不需要回复）
+      completionOnlyUnread: false  # 打开则只推「未读」的完成，判据同列表里的绿点
       completionMinSeconds: 10   # 只发跑超过这么多秒的轮次；0 = 每轮都发
 ```
 
@@ -94,7 +96,13 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 - **环境检查**：`dws --version` 与 `dws auth status --readonly`（只读本地快照，不联网）——打开面板时先画表单，这项在后台补上；未安装或未登录会直接给出该跑的命令。
 - **目标群 / 机器人**：从 `dws chat +chat-list`、`dws chat bot search` 现查现选，不用手填 id。
 - **谁可以替你拍板**：从群成员列表里按名字勾选（`dws chat +chat-members-list`），不勾就是「这个群里任何真人」；不需要手填 openDingTalkId。
-- **行为开关**：群里直接裁决、裸回复、文本待确认、完成通知、子代理、轮询间隔。
+- **行为开关**：群里直接裁决、裸回复、文本待确认、完成通知、只在未读时推完成、子代理、轮询间隔。
+
+### 完成通知的两种判据
+
+- 默认（`completionOnlyUnread: false`）：`turn/end` + 时长门槛（`completionMinSeconds`）就发，简单直接。
+- 打开后：改用宿主的会话读数状态（与左侧列表绿点同一套事实——`completedTurn > readTurn || manualUnread`）。只在**增量未读**时推，读者正看着的会话不推（2.5 秒宽限内被 acknowledge 就丢弃）；此时秒数门槛不参与判定。`manualUnread`（你手动标记未读）不会触发推送。
+- 组合里没有 `sessionStatus` 服务时自动退回默认判据，不会变成「永不推送」。
 - **测试发送**：当场验证通道，失败原因显示在页面上。
 
 ## 回复语法
