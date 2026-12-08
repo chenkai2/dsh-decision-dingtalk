@@ -28,7 +28,7 @@ const TRACE_ENABLED = process.env.DSH_DECISION_DINGTALK_TRACE === '1'
  * @returns {void}
  */
 function trace(message) {
-  if (!TRACE_ENABLED) return
+  if (!TRACE_ENABLED && !/^(catalog|sessionQuery|notice|completion)/u.test(message)) return
   try {
     appendFileSync(TRACE_FILE, `${new Date().toISOString()} ${message}\n`)
   } catch {
@@ -70,7 +70,7 @@ function start(ctx, config, logger) {
 
   const bridge = config.problems.length > 0 || !config.enabled
     ? undefined
-    : createBridge({ ctx, config, transport: createTransport(config, logger), logger })
+    : createBridge({ ctx, config, transport: createTransport(config, logger), logger, trace })
 
   // Prefer the Host Connection service (its admission checks every request);
   // fall back to the raw web server, which only enforces "authenticated".
