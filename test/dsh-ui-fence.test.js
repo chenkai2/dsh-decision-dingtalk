@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { closeBrackets, dropValuelessKeys, isGenuiFence, readFenceSpec, rewriteTables, trimToRoot } from '../lib/dsh-ui-fence.js'
+import { closeBrackets, completeBrackets, dropValuelessKeys, isGenuiFence, readFenceSpec, rewriteTables, trimToRoot } from '../lib/dsh-ui-fence.js'
 
 test('a fence label survives the punctuation a model leaves on it', () => {
   for (const label of ['dsh-ui', 'dsh-ui>', 'DSH-UI', 'dsh-ui`', 'dsh-ui。', ' dsh-ui ']) {
@@ -40,4 +40,22 @@ test('a spec is read across the repairs', () => {
   assert.equal(readFenceSpec('{"items":[{"type":"keyvalue","pairs":[]}]}')?.items.length, 1)
   assert.equal(readFenceSpec('{"items":[{"type":"table","columns":["a"],["rows":[["1"]]]}]}')?.items[0].rows[0][0], '1')
   assert.equal(readFenceSpec('不是 JSON'), undefined)
+})
+
+test('a missing closer inside a nested value is inserted', () => {
+  // 真实样本：模型漏掉 rows 的 `]`，直接跟 `}`
+  const broken = '{"items":[{"type":"table","columns":["a"],"rows":[["1"],["2"]}]}'
+  const fixed = completeBrackets(broken)
+  assert.deepEqual(JSON.parse(fixed).items[0].rows, [['1'], ['2']])
+})
+
+test('a fence that drops one closer still parses', () => {
+  const broken = '{"items":[{"type":"table","columns":["问题","修法"],"rows":[["甲","乙"],["丙","丁"]}]}'
+  const spec = readFenceSpec(broken)
+  assert.equal(spec?.items?.[0]?.rows?.length, 2)
+})
+
+test('balanced text is left alone', () => {
+  const text = '{"a":[1,2]}'
+  assert.equal(completeBrackets(text), text)
 })

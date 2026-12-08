@@ -36,7 +36,7 @@ test('a card whose key landed inside an array still renders as a table', () => {
 test('an unrepairable card is salved as a table or bullets, never dropped', () => {
   const broken = '{"items":[{"columns":["A","B"],["rows":[["1","2"]]}]'  // 少了闭合，修复也救不回来
   const out = toDingTalk('```dsh-ui\n' + broken + '\n```')
-  assert.match(out, /按能读到的内容还原/)
+  assert.match(out, /按能读到的还原/)
   assert.match(out, /\| A \| B \|/)
   assert.doesNotMatch(out, /钉钉里显示不了/)
 })
@@ -68,7 +68,7 @@ test('visual blocks are named, not dumped', () => {
 
 test('a broken spec keeps its neighbours and says what it salvaged', () => {
   const out = toDingTalk('前一句\n\n```dsh-ui\n{"items":[ oops\n```\n后一句')
-  assert.match(out, /卡片 JSON 不完整/)
+  assert.match(out, /卡片有一部分没读全/)
   assert.match(out, /前一句/)
   assert.match(out, /后一句/)
   assert.doesNotMatch(out, /显示不了|已省略/)
@@ -193,4 +193,12 @@ test('an unknown component still contributes its text', () => {
 test('a fence label with trailing punctuation is still a card', () => {
   const out = toDingTalk('```dsh-ui>\n{"items":[{"type":"keyvalue","pairs":[{"key":"a","value":"1"}]}]}\n```')
   assert.match(out, /· a：1/)
+})
+
+test('a table whose rows closer was dropped still renders its rows', () => {
+  const broken = '```dsh-ui\n{"title":"修了什么","items":[{"type":"table","columns":["问题","修法"],"rows":[["甲","乙"],["丙","丁"]}\n```'
+  const out = toDingTalk(broken)
+  assert.match(out, /\| 甲 \| 乙 \|/)
+  assert.match(out, /\| 丙 \| 丁 \|/)
+  assert.doesNotMatch(out, /没读全/)
 })
