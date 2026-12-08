@@ -82,3 +82,18 @@ test('the question itself is kept as the one-line pointer', () => {
   assert.match(verdict.summary, /要不要我现在就派个小 PR/)
   assert.doesNotMatch(verdict.summary, /先修 A/)
 })
+
+test('a reply truncated inside a card fence does not read as an ask', () => {
+  // 真实样本：模型输出在围栏中间被截断，JSON 里恰好有「要不要发 0.x.y」
+  const text = '0.4.7 我确认过了：确实已经在 npm 上。\n\n```dsh-ui\n{"items":[{"content":"要不要发 0.x.y」只覆盖当批'
+  assert.equal(looksLikeAsk(text).ask, false)
+})
+
+test('a question inside a card value is not an ask, but the prose question after it is', () => {
+  const text = '先说结论。\n\n```dsh-ui\n{"items":[{"type":"keyvalue","pairs":[{"key":"要不要发","value":"描述"}]}]}\n```\n\n要我合并 **#23** 吗？'
+  const ask = looksLikeAsk(text)
+  assert.equal(ask.ask, true)
+  assert.match(ask.summary, /要我合并/)
+  assert.doesNotMatch(ask.summary, /"key"|"type"/)
+  assert.doesNotMatch(ask.context, /"key":|"type":/)
+})

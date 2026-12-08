@@ -576,3 +576,88 @@ test('unread mode without the Host service still falls back to the timed notice'
   assert.match(h.sends[0].text, /✅ 跑完了/)
   h.bridge.dispose()
 })
+
+test('unread mode skips a subagent completion when subagents are excluded', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  // 子代理会话：origin === 'subagent'
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { origin: 'subagent', cwd: '/tmp/sub' } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'child-1', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal(h.sends.length, 0)
+  h.bridge.dispose()
+})
+
+test('unread mode reads delegation depth when a header has no origin', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { delegationDepth: 2 } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'grand-1', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal(h.sends.length, 0)
+  h.bridge.dispose()
+})
+
+test('unread mode still reports a top-level completion', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/tmp/main' } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'main-1', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  assert.match(h.sends[0].text, /✅ 跑完了/)
+  h.bridge.dispose()
+})
+
+test('unread mode reports a subagent completion when subagents are included', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true, includeSubagents: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { origin: 'subagent' } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'child-2', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  h.bridge.dispose()
+})
+
+test('a card is titled from the injected title service', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionQuery({ async readTitle(id) { return { title: `会话标题-${id}` } } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/tmp/main' } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'main-2', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  assert.match(h.sends[0].title, /会话标题-main-2/)
+  h.bridge.dispose()
+})
+
+test('without the title service the card falls back to the directory name', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/Users/me/proj-x' } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'main-3', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  assert.match(h.sends[0].title, /proj-x/)
+  h.bridge.dispose()
+})

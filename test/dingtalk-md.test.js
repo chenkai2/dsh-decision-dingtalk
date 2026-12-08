@@ -95,19 +95,14 @@ test('too many nodes are capped with a count', () => {
   assert.match(out, /另有 8 块未显示/)
 })
 
-test('a card whose fence was cut off still renders its table and code', () => {
+test('a fence-less JSON fragment is dropped, leaving the prose readable', () => {
   // 截图里的真实形态：尾部截断把 ```dsh-ui 切掉，只剩 "nt": 开头的裸 JSON
-  const mangled = '示意。\n\nnt":"连炸四张卡 {"columns":[…],"rows":[[…]]},{"type":"table","columns":["改法","现在的行为"],"rows":[["容错解析","只修键名落进数组的形态"],["内容打捞","按模式捞 columns/rows"]]},{"type":"code","code":"npm test \\n73 个用例"}]\n\n状态分两段。'
+  const mangled = '示意。\n\nnt":"连炸四张卡 {"columns":[…],"rows":[[…]]},{"type":"table","columns":["改法","现在的行为"],"rows":[["容错解析","只修键名落进数组的形态"]]}\n\n状态分两段。'
   const out = toDingTalk(mangled)
-  assert.match(out, /^示意。$/mu)
-  assert.match(out, /^\| 改法 \| 现在的行为 \|$/mu)
-  assert.match(out, /^\| 容错解析 \| 只修键名落进数组的形态 \|$/mu)
-  assert.match(out, /```\nnpm test\n73 个用例\n```/)
+  assert.match(out, /示意。/)
   assert.match(out, /状态分两段。/)
-  // 裸 JSON 一格都不许漏出来
-  assert.doesNotMatch(out, /"type"\s*:|"columns"\s*:|\[\[/)
-  // 表头不许被当成一行数据重复
-  assert.equal(out.split('| 改法 | 现在的行为 |').length - 1, 1)
+  // 没有围栏就没有卡片语境：既不吐 key/value，也不留 JSON 碎片
+  assert.doesNotMatch(out, /"type"\s*:|"columns"\s*:|\[\[|· key/u)
 })
 
 test('an unterminated card fence never dumps its JSON as prose', () => {

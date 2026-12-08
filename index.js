@@ -122,6 +122,20 @@ function start(ctx, config, logger) {
     }
   }
 
+  // Both services are only reachable through an inject scope; `ctx.get` returns
+  // nothing in this Cordis version, which silently degraded titles and the
+  // subagent filter.
+  if (bridge !== undefined) {
+    ctx.inject(['sessions'], scope => {
+      const catalog = readService(scope, 'sessions')
+      if (catalog !== undefined) bridge.attachSessionCatalog(catalog)
+    })
+    ctx.inject(['sessionQuery'], scope => {
+      const query = readService(scope, 'sessionQuery')
+      if (query !== undefined) bridge.attachSessionQuery(query)
+    })
+  }
+
   // Unread-driven mode needs the Host reading state the session row's dot uses.
   if (config.behavior.completionOnlyUnread === true && bridge !== undefined) {
     ctx.inject(['sessionStatus'], scope => {
