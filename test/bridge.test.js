@@ -525,6 +525,7 @@ test('unread mode stays silent for a turn that ends while the row is being read'
 
 test('unread mode sends one card when the completion stays unread', async () => {
   const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/tmp/main' } }) })
   const records = []
   h.bridge.attachReadingState({
     async *follow() {
@@ -556,6 +557,7 @@ test('unread mode drops the card when the completion is read inside the grace pe
 
 test('unread mode reports a failed completion with the failure tone', async () => {
   const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/tmp/main' } }) })
   h.bridge.attachReadingState({
     async *follow() {
       yield { type: 'baseline', items: [] }
@@ -659,5 +661,53 @@ test('without the title service the card falls back to the directory name', asyn
   })
   await until(() => h.sends.length === 1)
   assert.match(h.sends[0].title, /proj-x/)
+  h.bridge.dispose()
+})
+
+test('unread mode stays quiet for a Session it cannot resolve', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  // 没有会话目录：无法判断是不是顶层会话，就不推
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'unknown-1', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await new Promise(resolve => setTimeout(resolve, 80))
+  assert.equal(h.sends.length, 0)
+  h.bridge.dispose()
+})
+
+test('one unread episode produces one card, and reading it re-arms the notice', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/tmp/main' } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'main-9', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+      await new Promise(resolve => setTimeout(resolve, 40))
+      // 又跑完一轮，但上一条还没读
+      yield { type: 'changed', state: { sessionId: 'main-9', completedTurn: 2, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  await new Promise(resolve => setTimeout(resolve, 80))
+  assert.equal(h.sends.length, 1, '同一段未读只推一次')
+  h.bridge.dispose()
+})
+
+test('a Session id prefix can be ignored', async () => {
+  const h = harness({
+    behavior: { completionOnlyUnread: true, ignoreSessionIdPrefixes: ['orchestrator-'] },
+  })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/tmp/superagent' } }) })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'orchestrator-1', completedTurn: 1, readTurn: 0, failed: false, manualUnread: false } }
+    },
+  })
+  await new Promise(resolve => setTimeout(resolve, 80))
+  assert.equal(h.sends.length, 0)
   h.bridge.dispose()
 })

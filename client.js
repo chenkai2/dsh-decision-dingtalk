@@ -120,6 +120,7 @@ window.__ModuleLoader__.load({
           textQuestions: next.config.behavior.textQuestions,
           completionNotify: next.config.behavior.completionNotify,
           completionOnlyUnread: next.config.behavior.completionOnlyUnread,
+          ignoreSessionIdPrefixes: next.config.behavior.ignoreSessionIdPrefixes,
           completionMinSeconds: next.config.behavior.completionMinSeconds,
           includeSubagents: next.config.behavior.includeSubagents,
         })
@@ -178,6 +179,7 @@ window.__ModuleLoader__.load({
                 textQuestions: form.textQuestions,
                 completionNotify: form.completionNotify,
                 completionOnlyUnread: form.completionOnlyUnread,
+                ignoreSessionIdPrefixes: form.ignoreSessionIdPrefixes,
                 completionMinSeconds: Number(form.completionMinSeconds),
                 includeSubagents: form.includeSubagents,
               },
@@ -307,7 +309,17 @@ window.__ModuleLoader__.load({
               style: S.input, type: 'number', min: 0, max: 3600, value: form.completionMinSeconds,
               onChange: event => patch('completionMinSeconds')(event.target.value),
             })),
-          h(Check, { label: '子代理会话也转发', checked: form.includeSubagents, onChange: patch('includeSubagents') })),
+          h(Check, { label: '子代理会话也转发', checked: form.includeSubagents, onChange: patch('includeSubagents') }),
+          h(Row, {
+            label: '忽略这些 id 前缀的会话',
+            hint: '逗号分隔。比如编排器/工人型会话（orchestrator-、worker-）本身不是子代理，但也在自己跑——想少收就填进来。',
+          },
+            h('input', {
+              style: S.input,
+              value: (form.ignoreSessionIdPrefixes ?? []).join(', '),
+              placeholder: 'orchestrator-, worker-',
+              onChange: event => patch('ignoreSessionIdPrefixes')(event.target.value.split(',').map(part => part.trim()).filter(part => part !== '')),
+            }))),
 
         h('div', { style: S.actions },
           h('button', { style: { ...S.button, ...S.primary }, disabled: busy, onClick: save }, busy ? '保存中…' : '保存'),
