@@ -102,7 +102,8 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 | 状态 | 含义 | 怎么办 |
 |---|---|---|
-| **403 forbidden** | 没过 DSH 的 Host/Origin 校验（比如用域名或非本机 IP 打开） | 用 `http://127.0.0.1:3080` 打开；或把在用的域名/IP 加进 `trustedHosts`（新版在 `connection` 行，**0.2.0 及以前在 `web-runtime` 行**）；或启动加 `--trusted-host <域名>` |
+| **403**（文案是「没放行 …」） | 没过 DSH 的 Host/Origin 校验（比如用域名或非本机 IP 打开） | 用 `http://127.0.0.1:3080` 打开；或把在用的域名/IP 加进 `trustedHosts`（新版在 `connection` 行，**0.2.0 及以前在 `web-runtime` 行**）；或启动加 `--trusted-host <域名>` |
+| **403**（文案是「不是以本人身份发起」） | 该请求带了一个非本人身份 | 用本人（owner）的浏览器会话打开 |
 | **401 unauthorized** | 页面没有登录态 | 用终端打印的 `?token=…` 地址重新打开 |
 | **404** | 插件路由没挂上 | 重启 dsh web；仍 404 把报错发我 |
 
