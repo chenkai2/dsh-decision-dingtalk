@@ -41,6 +41,29 @@ window.__ModuleLoader__.load({
       value: { color: 'var(--dsw-alias-label-primary)', wordBreak: 'break-all' },
     }
 
+    /**
+     * Describe a failed request so the reader can act on it.
+     * @param {any} error Error carrying the HTTP status.
+     * @returns {string} One sentence naming the cause and the fix.
+     */
+    function explain(error) {
+      const status = error?.status
+      const raw = String(error?.message ?? error)
+      const origin = typeof location === 'undefined' ? '' : location.origin
+      if (status === 403) {
+        return `读取失败：HTTP 403 —— DSH 的 Host/Origin 校验没放行 ${origin}。`
+          + '请用 http://127.0.0.1:3080 打开；或在 trustedHosts 里加上你在用的域名/IP'
+          + '（新版在 connection 行，0.2.0 及以前在 web-runtime 行），也可以启动时加 --trusted-host <域名>。'
+      }
+      if (status === 401) {
+        return '读取失败：HTTP 401 —— 这个页面没有登录态。用终端打印的带 token 地址重新打开一次 dsh web。'
+      }
+      if (status === 404) {
+        return '读取失败：HTTP 404 —— 插件的路由没挂上。重启 dsh web 后再试；仍然 404 请把这条报错发我。'
+      }
+      return `读取失败：${raw}`
+    }
+
     /** Fetch one route and read its JSON body. */
     async function call(path, init) {
       const response = await fetch(`${API}${path}`, {
@@ -49,7 +72,11 @@ window.__ModuleLoader__.load({
         ...init,
       })
       const body = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`)
+      if (!response.ok) {
+        const error = new Error(body.error ?? `HTTP ${response.status}`)
+        error.status = response.status
+        throw error
+      }
       return body
     }
 
@@ -99,7 +126,7 @@ window.__ModuleLoader__.load({
       }, [])
 
       React.useEffect(() => {
-        load().catch(error => setNote({ ok: false, text: `读取失败：${String(error.message ?? error)}` }))
+        load().catch(error => setNote({ ok: false, text: explain(error) }))
         call('/probe').then(setProbe).catch(error => setProbe({ error: String(error.message ?? error) }))
         call('/options').then(setOptions).catch(() => setOptions({ groups: [], bots: [] }))
       }, [load])
@@ -120,10 +147,10 @@ window.__ModuleLoader__.load({
           note === null ? null : h('div', { style: S.actions },
             h('button', { style: S.button, onClick: () => {
               setNote(null)
-              load().catch(error => setNote({ ok: false, text: `读取失败：${String(error.message ?? error)}` }))
+              load().catch(error => setNote({ ok: false, text: explain(error) }))
             } }, '重试')),
           note === null ? null : h('p', { style: S.hint },
-            '如果一直是 404，说明插件的路由没挂上——重启 dsh web 后再试，并把这段报错发我。'))
+            note.help ?? '把这段报错发我即可。'))
       }
 
       const patch = field => value => setForm(current => ({ ...current, [field]: value }))
