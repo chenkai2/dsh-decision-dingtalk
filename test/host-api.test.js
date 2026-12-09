@@ -159,3 +159,28 @@ test('the fallback answers a normal GET with JSON', async () => {
   assert.equal(response.status, 200)
   assert.equal(JSON.parse(response.body).pending, 3)
 })
+test('a fallback route without peer identity is served, not refused', async () => {
+  const { webServer } = mount({ connection: undefined })
+  const route = webServer.routes.find(entry => entry.path.endsWith('/config'))
+  const response = {
+    writableEnded: false,
+    writeHead(code) { this.status = code },
+    end(body) { this.writableEnded = true; this.body = body },
+  }
+  // 0.2.0-rc.2 / 0.2.1-rc.5 的 WebRoute.handler 只有 (req, res)
+  await route.handler({ method: 'GET', url: '/api/decision-dingtalk/config', [Symbol.asyncIterator]: async function* () {} }, response)
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).pending, 3)
+})
+
+test('a fallback route still refuses a different present principal', async () => {
+  const { webServer } = mount({ connection: undefined })
+  const route = webServer.routes.find(entry => entry.path.endsWith('/config'))
+  const response = { writableEnded: false, writeHead(code) { this.status = code }, end() { this.writableEnded = true } }
+  await route.handler(
+    { method: 'GET', url: '/api/decision-dingtalk/config', [Symbol.asyncIterator]: async function* () {} },
+    response,
+    { principal: { kind: 'viewer' } },
+  )
+  assert.equal(response.status, 403)
+})
