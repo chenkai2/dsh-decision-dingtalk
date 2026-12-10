@@ -711,3 +711,24 @@ test('a Session id prefix can be ignored', async () => {
   assert.equal(h.sends.length, 0)
   h.bridge.dispose()
 })
+
+test('a provider failure is reported even while the previous notice is still unread', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionCatalog({ get: (id) => ({ id, header: { cwd: '/tmp/main' } }) })
+  const piError = '模型供应商5分钟没有输出内容，连接已超时断开'
+  h.commit('sess-1', start(1, 1_000))
+  h.commit('sess-1', { type: 'turn/end', time: 60_000, data: { turn: 1, reason: { kind: 'error', error: { message: piError, code: 'PI_AI_ERROR' } } } })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'sess-1', completedTurn: 1, readTurn: 0, failed: true, manualUnread: false } }
+      await new Promise(resolve => setTimeout(resolve, 20))
+      // 再失败一次：上一张还没读，也必须再报
+      yield { type: 'changed', state: { sessionId: 'sess-1', completedTurn: 2, readTurn: 0, failed: true, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 2)
+  assert.match(h.sends[0].text, /❌ 跑挂了/)
+  assert.match(h.sends[1].text, /PI_AI_ERROR/)
+  h.bridge.dispose()
+})
