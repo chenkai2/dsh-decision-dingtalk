@@ -122,6 +122,7 @@ window.__ModuleLoader__.load({
           textQuestions: next.config.behavior.textQuestions,
           completionNotify: next.config.behavior.completionNotify,
           completionOnlyUnread: next.config.behavior.completionOnlyUnread,
+          atOnDecision: next.config.behavior.atOnDecision,
           ignoreSessionIdPrefixes: next.config.behavior.ignoreSessionIdPrefixes,
           completionMinSeconds: next.config.behavior.completionMinSeconds,
           includeSubagents: next.config.behavior.includeSubagents,
@@ -181,6 +182,7 @@ window.__ModuleLoader__.load({
                 textQuestions: form.textQuestions,
                 completionNotify: form.completionNotify,
                 completionOnlyUnread: form.completionOnlyUnread,
+                atOnDecision: form.atOnDecision,
                 ignoreSessionIdPrefixes: form.ignoreSessionIdPrefixes,
                 completionMinSeconds: Number(form.completionMinSeconds),
                 includeSubagents: form.includeSubagents,
@@ -328,6 +330,14 @@ window.__ModuleLoader__.load({
               ? '当前：任何人'
               : `当前：${members.filter(m => form.allowSenders.includes(m.id)).map(m => m.name).join('、') || '（已勾选的人不在这个群里）'}`)
             : null),
+          h(Check, {
+            label: '需要决策的卡片 @ 我',
+            checked: form.atOnDecision,
+            onChange: patch('atOnDecision'),
+          }),
+          h('p', { style: S.hint },
+            '只 @ 需要你决策的卡片（审批/提问/正文里的待确认），「跑完了」不会 @。'
+            + ' @ 的对象就是上面「谁在群里替你拍板」勾的人；Webhook 方式不支持 @。'),
           h(Check, { label: '在群里直接回复就裁决', checked: form.answerInChat, onChange: patch('answerInChat') }),
           h(Check, { label: '只有一张卡在等时也允许不带 #token 的裸回复', checked: !form.requireToken, onChange: value => patch('requireToken')(!value) }),
           h(Check, { label: '也转发「文本里问的待确认」', checked: form.textQuestions, onChange: patch('textQuestions') }),

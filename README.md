@@ -98,6 +98,18 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 - **谁可以替你拍板**：从群成员列表里按名字勾选（`dws chat +chat-members-list`），不勾就是「这个群里任何真人」；不需要手填 openDingTalkId。
 - **行为开关**：群里直接裁决、裸回复、文本待确认、完成通知、只在未读时推完成、子代理、轮询间隔。
 
+### 需要决策时 @ 你
+
+设置页开关「需要决策的卡片 @ 我」（`behavior.atOnDecision`，默认开）：只 @ **需要你拍板**的卡片——工具审批、提问、正文里的待确认；「跑完了」这类不需要回复的卡不会 @。
+
+@ 的对象复用「谁在群里替你拍板」勾选的人（不勾就是任何人，此时不 @）。三种发送方式的支持度：
+
+| 方式 | @ 的实现 | 注意 |
+|---|---|---|
+| `dws` | `--at-open-dingtalk-ids` | 群聊生效 |
+| `user` | 正文里插 `<@openDingTalkId>` 占位符 + 同参数 | 群聊生效 |
+| `webhook` | 不支持 | 自定义机器人只能 `atUserIds`（staffId），拿不到就忽略 |
+
 ### 三种发送方式
 
 | 方式 | 用的是什么 | 需要机器人 | 能读回复（群内裁决） |
