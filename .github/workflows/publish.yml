@@ -66,6 +66,9 @@ jobs:
               echo "非 tag 触发（${GITHUB_REF_NAME}）：跳过 tag 校验，按 package.json v$v 处理" ;;
           esac
 
+      - name: 版本号只能前进一步（防止提前改号造成空号）
+        run: node scripts/check-version-step.mjs "$(node -p "require('./package.json').version")"
+
       - name: 测试
         # 纯 Node 测试，没有依赖要装；node --test 直接用内置 runner。
         run: node --test test/*.test.js
