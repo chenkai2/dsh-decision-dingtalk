@@ -28,7 +28,7 @@ const TRACE_ENABLED = process.env.DSH_DECISION_DINGTALK_TRACE === '1'
  * @returns {void}
  */
 function trace(message) {
-  if (!TRACE_ENABLED && !/^(catalog|sessionQuery|notice|completion)/u.test(message)) return
+  if (!TRACE_ENABLED && !/^(catalog|sessionQuery|notice|completion|skip|sent)/u.test(message)) return
   try {
     appendFileSync(TRACE_FILE, `${new Date().toISOString()} ${message}\n`)
   } catch {
