@@ -247,7 +247,7 @@ window.__ModuleLoader__.load({
             form.targetId ? `当前目标不在群列表里：${form.targetId}` : '还没选目标群。'),
           h(Row, {
             label: '发送方式',
-            hint: 'dws：用机器人以本人身份发；Webhook：用群自定义机器人的地址发（只有写权限，读消息还得靠 dws）。',
+            hint: 'dws：用机器人发；「以我本人身份」：用 dws 直接以你的钉钉账号发（名下没有机器人时用这个）；Webhook：群自定义机器人地址（只能发、读不到回复）。',
           },
             h('select', {
               style: S.input,
@@ -255,6 +255,7 @@ window.__ModuleLoader__.load({
               onChange: event => patch('pushMode')(event.target.value),
             },
               h('option', { value: 'dws' }, 'dws（机器人 robotCode）'),
+              h('option', { value: 'user' }, '以我本人身份（dws，无需机器人）'),
               h('option', { value: 'webhook' }, 'Webhook 地址'))),
           form.pushMode === 'webhook'
             ? h('p', { style: S.hint },
@@ -272,7 +273,9 @@ window.__ModuleLoader__.load({
                   placeholder: 'https://oapi.dingtalk.com/robot/send?access_token=…',
                   onChange: event => patch('webhookUrl')(event.target.value),
                 }))
-            : h(Row, { label: '机器人' },
+            : form.pushMode === 'user'
+              ? h('p', { style: S.hint }, '以你本人的钉钉身份发送，不需要机器人；群里回复仍然是你在回，裁决照常可用。')
+              : h(Row, { label: '机器人' },
             bots.length > 0
               ? h('select', {
                   style: S.input,

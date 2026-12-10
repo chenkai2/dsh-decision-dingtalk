@@ -98,6 +98,16 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 - **谁可以替你拍板**：从群成员列表里按名字勾选（`dws chat +chat-members-list`），不勾就是「这个群里任何真人」；不需要手填 openDingTalkId。
 - **行为开关**：群里直接裁决、裸回复、文本待确认、完成通知、只在未读时推完成、子代理、轮询间隔。
 
+### 三种发送方式
+
+| 方式 | 用的是什么 | 需要机器人 | 能读回复（群内裁决） |
+|---|---|---|---|
+| `dws` | `dws chat message send-by-bot --robot-code` | 需要 | ✅ |
+| `user` | `dws chat message send`（**以你本人钉钉身份**） | 不需要 | ✅ |
+| `webhook` | 群自定义机器人地址 | 不需要（但地址里的 token 必须有效） | ❌ 只能发 |
+
+没有任何机器人时用 `user`：以你自己的账号发，回复也是你在回，裁决照常可用。插件会忽略自己发出去的那些卡片，不会把卡片当成你的回答。
+
 ### 发送失败：300005 token is not exist
 
 Webhook 模式（群自定义机器人）的地址里 `access_token` 失效了。要么从「群机器人 → 你的机器人 → Webhook」重新复制**完整**地址（带 `access_token=`），要么在设置页把「发送方式」改成 `dws` 并选一个 robotCode。

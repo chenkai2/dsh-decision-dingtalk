@@ -23,6 +23,10 @@ if [ "$1" = "chat" ] && [ "$3" = "send-by-bot" ]; then
   printf '%s\\n' "$@" >> "$FAKE_DWS_LOG"
   exit 0
 fi
+if [ "$1" = "chat" ] && [ "$3" = "send" ]; then
+  printf '%s\\n' "$@" >> "$FAKE_DWS_LOG"
+  exit 0
+fi
 echo "unexpected argv: $*" >&2
 exit 2
 `)
@@ -134,4 +138,20 @@ test('a signature mismatch is explained', async () => {
   } finally {
     globalThis.fetch = original
   }
+})
+
+test('user mode sends as the operator through chat message send', async () => {
+  const fake = fakeDws()
+  const config = resolveConfig({
+    target: 'oc_x',
+    push: { mode: 'user', dws: fake.script },
+    read: { mode: 'none' },
+  })
+  const transport = createTransport(config, logger)
+  await transport.send({ title: '标题', text: '正文' })
+  const argv = fake.read().split('\n').filter(Boolean)
+  assert.deepEqual(argv.slice(0, 3), ['chat', 'message', 'send'])
+  assert.ok(argv.includes('--content'))
+  assert.ok(argv.includes('正文'))
+  assert.ok(!argv.includes('--robot-code'), '本人身份发送不带 robotCode')
 })
