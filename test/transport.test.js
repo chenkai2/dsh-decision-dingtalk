@@ -102,3 +102,36 @@ test('a body over the ceiling is cut at a line break', () => {
 test('a body within the ceiling is untouched', () => {
   assert.equal(capBody('短消息', 100), '短消息')
 })
+
+test('a dead webhook token is explained instead of copied verbatim', async () => {
+  const original = globalThis.fetch
+  globalThis.fetch = async () => new Response('{"errcode":300005,"errmsg":"token is not exist"}', { status: 200 })
+  try {
+    const transport = createTransport(resolveConfig({
+      target: 'oc_x',
+      push: { mode: 'webhook', webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=nope' },
+      read: { mode: 'none' },
+    }), { warn() {}, info() {}, debug() {} })
+    await assert.rejects(
+      () => transport.send({ title: 't', text: 'x' }),
+      /access_token 无效或已被重置/u,
+    )
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('a signature mismatch is explained', async () => {
+  const original = globalThis.fetch
+  globalThis.fetch = async () => new Response('{"errcode":310000,"errmsg":"sign not match"}', { status: 200 })
+  try {
+    const transport = createTransport(resolveConfig({
+      target: 'oc_x',
+      push: { mode: 'webhook', webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=x', signingKey: 'k' },
+      read: { mode: 'none' },
+    }), { warn() {}, info() {}, debug() {} })
+    await assert.rejects(() => transport.send({ title: 't', text: 'x' }), /签名校验失败/u)
+  } finally {
+    globalThis.fetch = original
+  }
+})

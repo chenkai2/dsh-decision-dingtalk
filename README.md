@@ -98,6 +98,12 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 - **谁可以替你拍板**：从群成员列表里按名字勾选（`dws chat +chat-members-list`），不勾就是「这个群里任何真人」；不需要手填 openDingTalkId。
 - **行为开关**：群里直接裁决、裸回复、文本待确认、完成通知、只在未读时推完成、子代理、轮询间隔。
 
+### 发送失败：300005 token is not exist
+
+Webhook 模式（群自定义机器人）的地址里 `access_token` 失效了。要么从「群机器人 → 你的机器人 → Webhook」重新复制**完整**地址（带 `access_token=`），要么在设置页把「发送方式」改成 `dws` 并选一个 robotCode。
+
+其他常见码：`310000` 签名不匹配（signingKey 与机器人「加签」不一致，或没关加签）、`130101` 发得太快（每分钟 20 条）。
+
 ### 设置页报 forbidden / unauthorized / 404
 
 | 状态 | 含义 | 怎么办 |

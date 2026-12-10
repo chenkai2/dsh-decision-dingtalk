@@ -112,6 +112,8 @@ window.__ModuleLoader__.load({
         setForm({
           kind: next.config.target.kind,
           targetId: next.config.target.id,
+          pushMode: next.config.push.mode,
+          webhookUrl: next.config.push.webhookUrl,
           robotCode: next.config.push.robotCode,
           pollSeconds: next.config.read.pollSeconds,
           allowSenders: [...next.config.read.allowSenders],
@@ -168,7 +170,7 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({
               enabled: true,
               target: { kind: form.kind, id: form.targetId },
-              push: { robotCode: form.robotCode },
+              push: { mode: form.pushMode, robotCode: form.robotCode, webhookUrl: form.webhookUrl },
               read: {
                 pollSeconds: Number(form.pollSeconds),
                 allowSenders: form.allowSenders,
@@ -243,7 +245,34 @@ window.__ModuleLoader__.load({
               : null),
           knownGroup ? null : h('p', { style: { ...S.hint, ...(form.targetId ? S.warn : S.bad) } },
             form.targetId ? `当前目标不在群列表里：${form.targetId}` : '还没选目标群。'),
-          h(Row, { label: '机器人' },
+          h(Row, {
+            label: '发送方式',
+            hint: 'dws：用机器人以本人身份发；Webhook：用群自定义机器人的地址发（只有写权限，读消息还得靠 dws）。',
+          },
+            h('select', {
+              style: S.input,
+              value: form.pushMode,
+              onChange: event => patch('pushMode')(event.target.value),
+            },
+              h('option', { value: 'dws' }, 'dws（机器人 robotCode）'),
+              h('option', { value: 'webhook' }, 'Webhook 地址'))),
+          form.pushMode === 'webhook'
+            ? h('p', { style: S.hint },
+              'Webhook 只能发消息，读不到群里的回复，所以「群里回一句就裁决」在这个模式下不可用；'
+              + '要支持回复裁决，仍然需要一个 dws 机器人（robotCode）。')
+            : null,
+          form.pushMode === 'webhook'
+            ? h(Row, {
+                label: 'Webhook 地址',
+                hint: '机器人设置页里的完整地址，必须带 access_token；丢了或重置过就会报 300005 token is not exist。',
+              },
+                h('input', {
+                  style: S.input,
+                  value: form.webhookUrl,
+                  placeholder: 'https://oapi.dingtalk.com/robot/send?access_token=…',
+                  onChange: event => patch('webhookUrl')(event.target.value),
+                }))
+            : h(Row, { label: '机器人' },
             bots.length > 0
               ? h('select', {
                   style: S.input,
@@ -252,12 +281,16 @@ window.__ModuleLoader__.load({
                 },
                 h('option', { value: '' }, '（选择发消息的机器人）'),
                 bots.map(bot => h('option', { key: bot.code, value: bot.code }, bot.name)))
-              : h('input', {
+              : h('div', null,
+                h('input', {
                   style: S.input,
                   value: form.robotCode,
                   onChange: event => patch('robotCode')(event.target.value),
                   placeholder: 'robotCode',
-                }))),
+                }),
+                h('p', { style: S.hint },
+                  '这里没列出机器人，说明当前 dws 账号名下没有可用机器人。'
+                  + '发消息用的是机器人（不是 stream 连接）；一个都没有时只能改用 Webhook 地址。')))),
 
         h('div', { style: S.section },
           h('h3', { style: S.title }, '读取与行为'),
