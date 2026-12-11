@@ -104,11 +104,13 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 @ 的对象复用「谁在群里替你拍板」勾选的人（不勾就是任何人，此时不 @）。三种发送方式的支持度：
 
-| 方式 | @ 的实现 | 注意 |
+| 方式 | 能否 @ 你 | @ 的实现 |
 |---|---|---|
-| `dws` | `--at-user-ids <工号>` + 正文 `@<工号>` | 群聊生效；工号默认取 `dws auth status` 的 `user_id`，也可在 `push.atUserIds` 里显式指定 |
-| `user` | 不 @ | 卡片本来就是你自己发的，@ 自己没意义 |
-| `webhook` | 不支持 | 自定义机器人拿不到工号，忽略 |
+| `dws`（机器人） | **能** | `--at-user-ids <工号>` + 正文 `@<工号>`；工号默认取 `dws auth status` 的 `user_id`，也可在 `push.atUserIds` 里显式指定 |
+| `user`（本人身份） | **不能** | 卡片是你自己的钉钉账号发的，@ 自己没有意义；要 @ 就必须配一个机器人 |
+| `webhook` | **不能** | 群自定义机器人拿不到你的工号 |
+
+> **不设机器人就用不了 @。** 「以我本人身份」和 Webhook 都能把卡发出来，但都不会 @ 你——前者是因为发件人就是你，后者是拿不到工号。设置页在选这两种发送方式时也会直接写明这一点。
 
 > `--at-open-dingtalk-ids` 在 dws 上**不生效**（参数被接受但钉钉不显示 @，读回也没有 `atOpenDingTalkIds` 元数据）；必须用 `--at-user-ids` 且正文含 `@工号`。
 

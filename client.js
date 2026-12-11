@@ -182,7 +182,7 @@ window.__ModuleLoader__.load({
                 textQuestions: form.textQuestions,
                 completionNotify: form.completionNotify,
                 completionOnlyUnread: form.completionOnlyUnread,
-                atOnDecision: form.atOnDecision,
+                atOnDecision: form.pushMode === 'dws' ? form.atOnDecision : false,
                 ignoreSessionIdPrefixes: form.ignoreSessionIdPrefixes,
                 completionMinSeconds: Number(form.completionMinSeconds),
                 includeSubagents: form.includeSubagents,
@@ -249,7 +249,7 @@ window.__ModuleLoader__.load({
             form.targetId ? `当前目标不在群列表里：${form.targetId}` : '还没选目标群。'),
           h(Row, {
             label: '发送方式',
-            hint: 'dws：用机器人发；「以我本人身份」：用 dws 直接以你的钉钉账号发（名下没有机器人时用这个）；Webhook：群自定义机器人地址（只能发、读不到回复）。',
+            hint: 'dws：用机器人发（只有它能 @ 你）；「以我本人身份」：用 dws 直接以你的钉钉账号发，不需要机器人，但不能 @ 自己；Webhook：群自定义机器人地址（只能发、读不到回复、不能 @）。',
           },
             h('select', {
               style: S.input,
@@ -332,12 +332,18 @@ window.__ModuleLoader__.load({
             : null),
           h(Check, {
             label: '需要决策的卡片 @ 我',
-            checked: form.atOnDecision,
-            onChange: patch('atOnDecision'),
+            checked: form.pushMode === 'dws' && form.atOnDecision,
+            onChange: value => { if (form.pushMode === 'dws') patch('atOnDecision')(value) },
           }),
           h('p', { style: S.hint },
-            '只 @ 需要你决策的卡片（审批/提问/正文里的待确认），「跑完了」不会 @。'
-            + ' @ 的对象就是上面「谁在群里替你拍板」勾的人；Webhook 方式不支持 @。'),
+            form.pushMode !== 'dws'
+              ? (form.pushMode === 'user'
+                ? '「以我本人身份」发送时无法 @ 你：卡片是你自己的钉钉账号发的，@ 自己没有意义。'
+                  + '需要 @ 就改用上面的「dws（机器人 robotCode）」——机器人发送才能 @ 你。'
+                : 'Webhook 方式无法 @ 你：群自定义机器人拿不到你的工号。'
+                  + '需要 @ 就改用「dws（机器人 robotCode）」。')
+              : '只 @ 需要你决策的卡片（审批/提问/正文里的待确认），「跑完了」不会 @。'
+                + ' @ 的对象默认是你本人（工号取自 dws 登录态），也可以在 push.atUserIds 里指定别人。'),
           h(Check, { label: '在群里直接回复就裁决', checked: form.answerInChat, onChange: patch('answerInChat') }),
           h(Check, { label: '只有一张卡在等时也允许不带 #token 的裸回复', checked: !form.requireToken, onChange: value => patch('requireToken')(!value) }),
           h(Check, { label: '也转发「文本里问的待确认」', checked: form.textQuestions, onChange: patch('textQuestions') }),
