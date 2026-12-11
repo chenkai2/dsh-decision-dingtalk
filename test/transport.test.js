@@ -160,31 +160,28 @@ test('a decision mentions the reader through the robot', async () => {
   const fake = fakeDws()
   const config = resolveConfig({
     target: 'oc_42',
-    push: { mode: 'dws', dws: fake.script, robotCode: 'r' },
+    push: { mode: 'dws', dws: fake.script, robotCode: 'r', atUserIds: ['11561'] },
     read: { mode: 'none' },
   })
-  await createTransport(config, logger).send({ title: 't', text: 'x' }, { at: ['OPEN1', 'OPEN2'] })
-  const argv = fake.read().split('\n').filter(Boolean)
-  assert.ok(argv.includes('--at-open-dingtalk-ids'))
-  assert.equal(argv[argv.indexOf('--at-open-dingtalk-ids') + 1], 'OPEN1,OPEN2')
+  await createTransport(config, logger).send({ title: 't', text: 'x' }, { mention: true })
+  const lines = fake.read().split('\n').filter(Boolean)
+  assert.ok(lines.includes('--at-user-ids'))
+  assert.equal(lines[lines.indexOf('--at-user-ids') + 1], '11561')
+  // 正文必须带 @工号，钉钉才会渲染成 @某人
+  assert.ok(lines.some(line => line.includes('@11561')))
 })
 
-test('a decision sent as the reader uses placeholders in the body', async () => {
+test('a card sent as the reader carries no mention', async () => {
   const fake = fakeDws()
   const config = resolveConfig({
     target: 'oc_42',
     push: { mode: 'user', dws: fake.script },
     read: { mode: 'none' },
   })
-  await createTransport(config, logger).send({ title: 't', text: '正文' }, { at: ['OPEN1'] })
+  await createTransport(config, logger).send({ title: 't', text: '正文' }, { mention: true })
   const lines = fake.read().split('\n').filter(Boolean)
-  // 内容里带换行，fake dws 会把它拆成多行日志：从 --content 之后拼到下一个 flag
-  const start = lines.indexOf('--content') + 1
-  const end = lines.findIndex((line, index) => index > start && line.startsWith('--'))
-  const content = lines.slice(start, end === -1 ? undefined : end).join('\n')
-  // fake dws 按行写日志，空行被过滤；占位符必须在正文里
-  assert.equal(content.replace(/\n+/gu, '\n'), '正文\n<@OPEN1>')
-  assert.ok(lines.includes('--at-open-dingtalk-ids'))
+  assert.ok(!lines.includes('--at-open-dingtalk-ids'))
+  assert.ok(!lines.includes('--at-user-ids'))
 })
 
 test('a completion notice carries no mention', async () => {

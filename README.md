@@ -106,9 +106,11 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 | 方式 | @ 的实现 | 注意 |
 |---|---|---|
-| `dws` | `--at-open-dingtalk-ids` | 群聊生效 |
-| `user` | 正文里插 `<@openDingTalkId>` 占位符 + 同参数 | 群聊生效 |
-| `webhook` | 不支持 | 自定义机器人只能 `atUserIds`（staffId），拿不到就忽略 |
+| `dws` | `--at-user-ids <工号>` + 正文 `@<工号>` | 群聊生效；工号默认取 `dws auth status` 的 `user_id`，也可在 `push.atUserIds` 里显式指定 |
+| `user` | 不 @ | 卡片本来就是你自己发的，@ 自己没意义 |
+| `webhook` | 不支持 | 自定义机器人拿不到工号，忽略 |
+
+> `--at-open-dingtalk-ids` 在 dws 上**不生效**（参数被接受但钉钉不显示 @，读回也没有 `atOpenDingTalkIds` 元数据）；必须用 `--at-user-ids` 且正文含 `@工号`。
 
 ### 三种发送方式
 
