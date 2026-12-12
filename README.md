@@ -78,7 +78,7 @@ dsh plugin --profile web add /Users/chenkai2/data1/www/htdocs/dsh-decision-dingt
 
 ## 需求与权限
 
-- `engines.dsh: ">=0.1.7-alpha.1 <0.3.0"`。下限取**实际用到的 API** 里最晚出现的那个，而不是「注册路由用的那个」：
+- `engines.dsh: ">=0.1.7-alpha.1 <0.4.0"`（含 0.3.x，含 0.3.0 正式版）。下限取**实际用到的 API** 里最晚出现的那个，而不是「注册路由用的那个」：
 
   | 依赖 | 最早出现的版本 |
   |---|---|

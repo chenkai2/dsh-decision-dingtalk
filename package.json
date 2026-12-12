@@ -1,6 +1,6 @@
 {
   "name": "@chenkai114/dsh-decision-dingtalk",
-  "version": "0.4.13",
+  "version": "0.4.14",
   "description": "Forwards decisions that other DSH sessions are waiting on to DingTalk, and answers them from the chat.",
   "license": "MIT",
   "publishConfig": {
@@ -27,7 +27,7 @@
   "type": "module",
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.1.7-alpha.1 <0.3.0"
+    "dsh": ">=0.1.7-alpha.1 <0.4.0"
   },
   "exports": {
     ".": "./index.js",
