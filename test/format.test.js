@@ -154,3 +154,9 @@ test('a prose card carries the context, the ask and the reply grammar', () => {
   assert.match(card.text, /```\n#t7kd \n```/)
   assert.ok(card.title.length <= 64)
 })
+
+test('a no-break space after the token parses like a normal one', () => {
+  const copied = stripMentions('#t7kd\u00A0按你说的改')
+  assert.equal(copied, '#t7kd 按你说的改')
+  assert.deepEqual(extractToken(copied), { token: 't7kd', rest: '按你说的改' })
+})
