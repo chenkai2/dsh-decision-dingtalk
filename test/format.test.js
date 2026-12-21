@@ -150,6 +150,7 @@ test('a prose card carries the context, the ask and the reply grammar', () => {
   assert.match(card.text, /工作目录：\/Users\/chenkai2/)
   assert.match(card.text, /走的是评估路径/)
   assert.match(card.text, /\*\*要你决定\*\*：要我按这个修法派一个小 PR？/)
-  assert.match(card.text, /#t7kd 你的答复/)
+  // 只给「#t7kd + 一个空格」的开头，答复由读者自己接
+  assert.match(card.text, /```\n#t7kd \n```/)
   assert.ok(card.title.length <= 64)
 })
