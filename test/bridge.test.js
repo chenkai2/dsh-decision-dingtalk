@@ -732,3 +732,30 @@ test('a provider failure is reported even while the previous notice is still unr
   assert.match(h.sends[1].text, /PI_AI_ERROR/)
   h.bridge.dispose()
 })
+
+test('a failed subagent card names the parent conversation it belongs to', async () => {
+  const h = harness({ behavior: { completionOnlyUnread: true } })
+  h.bridge.attachSessionQuery({
+    async readSession(id) {
+      return {
+        session: { id, cwd: '/x/mimir', parentSession: 'session-parent-1', origin: 'subagent', delegationDepth: 1 },
+        events: [{ type: 'subagent/descriptor', data: { label: '实现慢查询三类数据源客户端' } }],
+      }
+    },
+    async readTitle(id) {
+      return id === 'session-parent-1' ? { title: '帮忙查一下慢查询' } : undefined
+    },
+  })
+  h.bridge.attachReadingState({
+    async *follow() {
+      yield { type: 'baseline', items: [] }
+      yield { type: 'changed', state: { sessionId: 'child-459b', completedTurn: 1, readTurn: 0, failed: true, manualUnread: false } }
+    },
+  })
+  await until(() => h.sends.length === 1)
+  const card = h.sends[0]
+  assert.match(card.title, /跑挂了 · 实现慢查询三类数据源客户端/)
+  assert.match(card.text, /父会话：帮忙查一下慢查询（session-pare…?）?/)
+  assert.match(card.text, /工作目录：\/x\/mimir/)
+  h.bridge.dispose()
+})
